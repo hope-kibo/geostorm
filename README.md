@@ -1,6 +1,6 @@
 # GeoStorm
  
-**EN:** Platform for Monitoring, Analysis and Simulation of Geomagnetic Activity
+**EN:** Platform for Monitoring, Analysis and Simulation of Geomagnetic Activity  
 **RO:** Platformă pentru monitorizarea, analiza și simularea activității geomagnetice
   
 ## Problem
