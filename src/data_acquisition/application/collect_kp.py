@@ -3,6 +3,7 @@ from typing import Protocol
 
 from ..domain.kp import KpReading, KpRecord
 from ..domain.kp_reconciler import KpReconciler
+from .kp_repository import KpRepository
 
 
 class KpProvider(Protocol):
@@ -14,9 +15,11 @@ class KpProvider(Protocol):
 class CollectKp:
     """Use case: ask every provider, keep working if some of them fail."""
 
-    def __init__(self, providers: list[KpProvider], reconciler: KpReconciler):
+    def __init__(self, providers: list[KpProvider], reconciler: KpReconciler,
+                 repository: KpRepository):
         self._providers = providers
         self._reconciler = reconciler
+        self._repository = repository
 
     def run(self) -> list[KpRecord]:
         readings: list[KpReading] = []
@@ -25,4 +28,6 @@ class CollectKp:
                 readings.extend(provider.fetch())
             except Exception:
                 logging.exception("Kp provider %s failed", type(provider).__name__)
-        return self._reconciler.reconcile(readings)
+        records = self._reconciler.reconcile(readings)
+        self._repository.save(records)
+        return records
