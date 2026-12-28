@@ -13,11 +13,23 @@ services:
       POSTGRES_USER: ${ACQUISITION_DB_USER:?set it in .env}
       POSTGRES_PASSWORD: ${ACQUISITION_DB_PASSWORD:?set it in .env}
       POSTGRES_DB: acquisition
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d acquisition"]
+      interval: 3s
+      retries: 20
     volumes:
       - acquisition-data:/var/lib/postgresql/data
 
   data-acquisition:
     build: ./src/data_acquisition
+    environment:
+      PGHOST: acquisition-db
+      PGDATABASE: acquisition
+      PGUSER: ${ACQUISITION_DB_USER:?set it in .env}
+      PGPASSWORD: ${ACQUISITION_DB_PASSWORD:?set it in .env}
+    depends_on:
+      acquisition-db:
+        condition: service_healthy
     ports:
       - "8001:8000"
 
