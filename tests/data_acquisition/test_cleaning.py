@@ -30,3 +30,7 @@ def test_drops_empty_reading():
 
 def test_times_are_utc():
     assert clean(row())[0].time.utcoffset().total_seconds() == 0
+
+
+def test_impossible_field_becomes_missing():
+    assert clean(row())[0].bz_nt is None

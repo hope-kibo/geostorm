@@ -10,3 +10,4 @@ class Measurement:
     source: str
     speed_km_s: float | None
     density_cm3: float | None
+    bz_nt: float | None = None
