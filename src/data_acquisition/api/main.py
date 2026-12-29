@@ -1,3 +1,5 @@
+import asyncio
+import os
 from contextlib import asynccontextmanager
 
 import httpx
@@ -5,28 +7,44 @@ from fastapi import FastAPI, HTTPException
 
 from ..application.collect_kp import CollectKp
 from ..application.collect_solar_wind import CollectSolarWind
+from ..application.periodic_collector import PeriodicCollector
+from ..application.solar_wind_merger import SolarWindMerger
 from ..domain.cleaner import MeasurementCleaner
 from ..domain.kp import KpRecord
 from ..domain.kp_reconciler import KpReconciler
 from ..domain.measurement import Measurement
 from ..infrastructure.gfz_kp_client import GfzKpClient
 from ..infrastructure.noaa_kp_client import NoaaKpClient
+from ..infrastructure.noaa_mag_client import NoaaMagClient
 from ..infrastructure.noaa_wind_client import NoaaWindClient
 from ..infrastructure.noaa_wind_parser import NoaaWindParser
 from ..infrastructure.postgres_kp_repository import PostgresKpRepository
+from ..infrastructure.postgres_solar_wind_repository import PostgresSolarWindRepository
 
 repository = PostgresKpRepository()
+solar_wind = PostgresSolarWindRepository()
+collect = CollectSolarWind(
+    SolarWindMerger(NoaaWindClient(NoaaWindParser()), NoaaMagClient()),
+    MeasurementCleaner(),
+    solar_wind,
+)
+collect_kp = CollectKp([NoaaKpClient(), GfzKpClient()], KpReconciler(), repository)
+collector = PeriodicCollector(
+    [collect.run, collect_kp.run],
+    float(os.getenv("COLLECT_INTERVAL_SECONDS", "300")),
+)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     repository.create_table()
+    solar_wind.create_table()
+    task = asyncio.create_task(collector.run_forever())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="GeoStorm Data Acquisition", lifespan=lifespan)
-collect = CollectSolarWind(NoaaWindClient(NoaaWindParser()), MeasurementCleaner())
-collect_kp = CollectKp([NoaaKpClient(), GfzKpClient()], KpReconciler(), repository)
 
 
 @app.get("/health")
@@ -36,10 +54,7 @@ def health() -> dict[str, str]:
 
 @app.get("/solar-wind/latest")
 def latest_solar_wind() -> list[Measurement]:
-    try:
-        return collect.run()[-10:]
-    except (httpx.HTTPError, ValueError) as error:
-        raise HTTPException(502, "NOAA data is unavailable") from error
+    return solar_wind.latest(10)
 
 
 @app.post("/kp/collect")

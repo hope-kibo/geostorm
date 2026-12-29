@@ -11,5 +11,10 @@ class FakeProvider:
         return [reading, reading]
 
 
+class MemoryRepository:
+    def save(self, items):
+        self.saved = items
+
+
 def test_collected_data_is_cleaned():
-    assert len(CollectSolarWind(FakeProvider(), MeasurementCleaner()).run()) == 1
+    assert len(CollectSolarWind(FakeProvider(), MeasurementCleaner(), MemoryRepository()).run()) == 1
