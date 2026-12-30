@@ -1,6 +1,8 @@
 import psycopg
 
 from ..domain.kp import KpRecord
+from . import outbox
+from .outbox import add_event
 
 CREATE = """
 CREATE TABLE IF NOT EXISTS kp_records (
@@ -17,7 +19,9 @@ VALUES (%s, %s, %s, %s)
 ON CONFLICT (time) DO UPDATE
 SET value = excluded.value, sources = excluded.sources,
     disagreement = excluded.disagreement
-WHERE cardinality(excluded.sources) >= cardinality(kp_records.sources)"""
+WHERE cardinality(excluded.sources) >= cardinality(kp_records.sources)
+  AND (kp_records.value, kp_records.sources)
+      IS DISTINCT FROM (excluded.value, excluded.sources)"""
 
 SELECT = """
 SELECT time, value, sources, disagreement FROM kp_records
@@ -30,11 +34,18 @@ class PostgresKpRepository:
     def create_table(self) -> None:
         with psycopg.connect() as connection:
             connection.execute(CREATE)
+            connection.execute(outbox.CREATE)
 
     def save(self, records: list[KpRecord]) -> None:
-        with psycopg.connect() as connection:
+        with psycopg.connect() as connection:  # one transaction: data and event
+            changed = []
             for r in records:
-                connection.execute(UPSERT, (r.time, r.value, list(r.sources), r.disagreement))
+                cursor = connection.execute(
+                    UPSERT, (r.time, r.value, list(r.sources), r.disagreement))
+                if cursor.rowcount:
+                    changed.append({"time": r.time.isoformat(), "value": r.value})
+            if changed:
+                add_event(connection, "kp.updated", {"records": changed})
 
     def latest(self, limit: int) -> list[KpRecord]:
         with psycopg.connect() as connection:

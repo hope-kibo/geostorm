@@ -27,6 +27,9 @@ services:
       PGDATABASE: acquisition
       PGUSER: ${ACQUISITION_DB_USER:?set it in .env}
       PGPASSWORD: ${ACQUISITION_DB_PASSWORD:?set it in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?set it in .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?set it in .env}
     depends_on:
       acquisition-db:
         condition: service_healthy

@@ -18,6 +18,7 @@ from ..infrastructure.noaa_kp_client import NoaaKpClient
 from ..infrastructure.noaa_mag_client import NoaaMagClient
 from ..infrastructure.noaa_wind_client import NoaaWindClient
 from ..infrastructure.noaa_wind_parser import NoaaWindParser
+from ..infrastructure.outbox_relay import OutboxRelay
 from ..infrastructure.postgres_kp_repository import PostgresKpRepository
 from ..infrastructure.postgres_solar_wind_repository import PostgresSolarWindRepository
 
@@ -30,7 +31,7 @@ collect = CollectSolarWind(
 )
 collect_kp = CollectKp([NoaaKpClient(), GfzKpClient()], KpReconciler(), repository)
 collector = PeriodicCollector(
-    [collect.run, collect_kp.run],
+    [collect.run, collect_kp.run, OutboxRelay().publish_pending],
     float(os.getenv("COLLECT_INTERVAL_SECONDS", "300")),
 )
 
